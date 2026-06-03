@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10초 글쓰기 v1.3 - 문학식 따옴표</title>
+  <style>
+    :root {
+      --base-bg: #070b14;
+      --panel: rgba(15, 23, 42, 0.93);
+      --panel-strong: rgba(15, 23, 42, 0.98);
+      --textarea-bg: #0b1120;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --line: rgba(148, 163, 184, 0.23);
+      --accent: #93c5fd;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+      color: var(--text);
+      background: var(--base-bg);
+      overflow-x: hidden;
+      transition: background 120ms linear;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(59, 130, 246, 0.13), transparent 32%),
+        radial-gradient(circle at 80% 12%, rgba(168, 85, 247, 0.08), transparent 30%);
+    }
+
+    .app {
+      min-height: 100vh;
+      width: 100%;
+      padding: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .screen { width: min(1120px, 100%); }
+    .hidden { display: none !important; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(14px);
+    }
+
+    .start-card, .fail-card {
+      width: min(720px, 100%);
+      margin: 0 auto;
+      padding: 34px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 5vw, 4rem);
+      letter-spacing: -0.06em;
+      line-height: 1.05;
+    }
+
+    .subtitle {
+      margin: 0 auto 26px;
+      max-width: 640px;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 1rem;
+    }
+
+    .duration-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 24px 0;
+    }
+
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 13px 18px;
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: var(--text);
+      background: rgba(30, 41, 59, 0.98);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease, opacity 120ms ease;
+      user-select: none;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: rgba(147, 197, 253, 0.50);
+      background: rgba(51, 65, 85, 0.98);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+      transform: none;
+    }
+
+    .duration-btn.selected {
+      color: #07111f;
+      background: linear-gradient(135deg, #bfdbfe, #93c5fd);
+      border-color: rgba(191, 219, 254, 0.85);
+    }
+
+    .primary {
+      color: #06111f;
+      background: linear-gradient(135deg, #dbeafe, #93c5fd);
+      border-color: rgba(191, 219, 254, 0.9);
+    }
+
+    .success-btn {
+      color: #04130a;
+      background: linear-gradient(135deg, #bbf7d0, #4ade80);
+      border-color: rgba(134, 239, 172, 0.9);
+    }
+
+    .writer-layout {
+      width: min(1160px, 100%);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .status-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      backdrop-filter: blur(14px);
+    }
+
+    .status-item {
+      min-width: 0;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(2, 6, 23, 0.48);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .status-label {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+
+    .status-value {
+      display: block;
+      font-size: clamp(1rem, 2.4vw, 1.35rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-item.warning .status-value { color: #fca5a5; }
+    .status-item.danger .status-value { color: #f87171; }
+    .status-item.unlocked .status-value { color: #86efac; }
+
+    .writer-card {
+      padding: 16px;
+      background: var(--panel-strong);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: 0 20px 80px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(14px);
+    }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: min(62vh, 680px);
+      resize: vertical;
+      padding: 24px;
+      color: #f8fafc;
+      background: var(--textarea-bg);
+      border: 1px solid rgba(147, 197, 253, 0.22);
+      border-radius: 18px;
+      outline: none;
+      font-family: "Pretendard", "Noto Sans KR", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 1.06rem;
+      line-height: 1.85;
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.55);
+      caret-color: #bfdbfe;
+    }
+
+    textarea:focus {
+      border-color: rgba(147, 197, 253, 0.62);
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12), inset 0 0 0 1px rgba(15, 23, 42, 0.55);
+    }
+
+    textarea:disabled {
+      color: rgba(226, 232, 240, 0.6);
+      background: #0f172a;
+    }
+
+    .message-line {
+      min-height: 24px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      backdrop-filter: blur(14px);
+    }
+
+    .action-left, .action-right {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .small-note {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      z-index: 50;
+      transform: translateX(-50%) translateY(18px);
+      opacity: 0;
+      pointer-events: none;
+      max-width: calc(100vw - 32px);
+      padding: 11px 16px;
+      border-radius: 999px;
+      color: #ecfdf5;
+      background: rgba(6, 78, 59, 0.95);
+      border: 1px solid rgba(134, 239, 172, 0.36);
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.34);
+      transition: opacity 150ms ease, transform 150ms ease;
+      text-align: center;
+      font-weight: 800;
+      backdrop-filter: blur(12px);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #toast.toast-danger {
+      background: rgba(127, 29, 29, 0.95);
+      border-color: rgba(252, 165, 165, 0.45);
+      color: #fff7ed;
+    }
+
+    @media (max-width: 760px) {
+      .app { padding: 16px; align-items: stretch; }
+      .start-card, .fail-card { padding: 24px; }
+      .duration-row { grid-template-columns: 1fr; }
+      .status-bar { grid-template-columns: 1fr; }
+      textarea { min-height: 56vh; padding: 18px; font-size: 1rem; }
+      .actions { align-items: stretch; }
+      .action-left, .action-right { width: 100%; }
+      .actions button { flex: 1 1 100%; }
+      .small-note { width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="startScreen" class="screen">
+      <div class="card start-card">
+        <h1>10초 글쓰기</h1>
+        <p class="subtitle">10초 동안 입력이 없으면 글이 사라집니다. 선택한 시간이 지나면 삭제 제한이 풀리고, 화면 전환 없이 계속 쓸 수 있습니다.</p>
+        <div class="duration-row" role="group" aria-label="글쓰기 시간 선택">
+          <button class="duration-btn selected" data-minutes="5">5분</button>
+          <button class="duration-btn" data-minutes="10">10분</button>
+          <button class="duration-btn" data-minutes="20">20분</button>
+        </div>
+        <button id="startBtn" class="primary">시작하기</button>
+      </div>
+    </section>
+
+    <section id="writerScreen" class="screen hidden">
+      <div class="writer-layout">
+        <div class="status-bar" aria-live="polite">
+          <div class="status-item">
+            <span class="status-label">상태</span>
+            <span id="timeDisplay" class="status-value">남은 시간 05:00</span>
+          </div>
+          <div id="idleBox" class="status-item">
+            <span class="status-label">삭제 제한</span>
+            <span id="idleDisplay" class="status-value">삭제까지 10초</span>
+          </div>
+          <div class="status-item">
+            <span class="status-label">글자 수</span>
+            <span id="countDisplay" class="status-value">0자 / 공백 제외 0자</span>
+          </div>
+        </div>
+
+        <div class="writer-card">
+          <textarea id="writer" spellcheck="false" autocomplete="off" placeholder="멈추지 말고 계속 쓰세요."></textarea>
+          <div id="messageLine" class="message-line">계속 쓰세요.</div>
+        </div>
+
+        <div class="actions">
+          <div class="action-left">
+            <button id="copyBtn" disabled>시간 종료 후 복사 가능</button>
+            <button id="saveBtn" disabled>시간 종료 후 저장 가능</button>
+          </div>
+          <div class="action-right">
+            <span id="lockNote" class="small-note">진행 중에는 복사할 수 없습니다.</span>
+            <button id="homeBtn">처음으로</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="failScreen" class="screen hidden">
+      <div class="card fail-card">
+        <h1>글이 삭제되었습니다</h1>
+        <p class="subtitle">제한 시간이 끝나기 전에 10초 동안 입력이 없어 작성 내용이 삭제되었습니다.</p>
+        <div class="duration-row">
+          <button id="retryBtn" class="primary">같은 시간으로 다시 시작</button>
+          <button id="backBtn">시간 선택으로 돌아가기</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const IDLE_LIMIT = 10;
+      let selectedMinutes = 5;
+      let sessionSeconds = 300;
+      let remainingSeconds = 300;
+      let idleRemaining = IDLE_LIMIT;
+      let isRunning = false;
+      let isUnlocked = false;
+      let isFailed = false;
+      let timerId = null;
+      let lastTick = 0;
+      let toastTimer = null;
+
+      const startScreen = document.getElementById('startScreen');
+      const writerScreen = document.getElementById('writerScreen');
+      const failScreen = document.getElementById('failScreen');
+      const durationBtns = Array.from(document.querySelectorAll('.duration-btn'));
+      const startBtn = document.getElementById('startBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const backBtn = document.getElementById('backBtn');
+      const homeBtn = document.getElementById('homeBtn');
+      const copyBtn = document.getElementById('copyBtn');
+      const saveBtn = document.getElementById('saveBtn');
+      const writer = document.getElementById('writer');
+      const timeDisplay = document.getElementById('timeDisplay');
+      const idleDisplay = document.getElementById('idleDisplay');
+      const idleBox = document.getElementById('idleBox');
+      const countDisplay = document.getElementById('countDisplay');
+      const messageLine = document.getElementById('messageLine');
+      const lockNote = document.getElementById('lockNote');
+      const toast = document.getElementById('toast');
+
+      function showScreen(target) {
+        startScreen.classList.add('hidden');
+        writerScreen.classList.add('hidden');
+        failScreen.classList.add('hidden');
+        target.classList.remove('hidden');
+      }
+
+      function formatTime(totalSeconds) {
+        const safe = Math.max(0, Math.ceil(totalSeconds));
+        const min = String(Math.floor(safe / 60)).padStart(2, '0');
+        const sec = String(safe % 60).padStart(2, '0');
+        return `${min}:${sec}`;
+      }
+
+      function showToast(text, type = 'normal', duration = 1500) {
+        clearTimeout(toastTimer);
+        toast.textContent = text;
+        toast.classList.toggle('toast-danger', type === 'danger');
+        toast.classList.add('show');
+        toastTimer = setTimeout(() => toast.classList.remove('show'), duration);
+      }
+
+      function updateCounts() {
+        const text = writer.value || '';
+        const total = text.length;
+        const noSpace = text.replace(/\s/g, '').length;
+        countDisplay.textContent = `${total.toLocaleString()}자 / 공백 제외 ${noSpace.toLocaleString()}자`;
+      }
+
+      function setBodyBackground() {
+        if (isFailed) {
+          document.body.style.background = 'radial-gradient(circle at center, rgba(239, 68, 68, 0.72), rgba(127, 29, 29, 0.72)), #070b14';
+          return;
+        }
+        if (isUnlocked) {
+          document.body.style.background = 'radial-gradient(circle at center, rgba(34, 197, 94, 0.28), rgba(20, 83, 45, 0.20)), #070b14';
+          return;
+        }
+        const progress = Math.min(1, Math.max(0, 1 - idleRemaining / IDLE_LIMIT));
+        const redA = (progress * 0.74).toFixed(3);
+        const darkA = (progress * 0.42).toFixed(3);
+        document.body.style.background = `radial-gradient(circle at center, rgba(239, 68, 68, ${redA}), rgba(127, 29, 29, ${darkA})), #070b14`;
+      }
+
+      function updateButtons() {
+        if (isUnlocked) {
+          copyBtn.disabled = false;
+          saveBtn.disabled = false;
+          copyBtn.textContent = '복사하기';
+          saveBtn.textContent = 'TXT 저장';
+          copyBtn.classList.add('success-btn');
+          saveBtn.classList.add('success-btn');
+          lockNote.textContent = '삭제 제한 해제 · 최신 내용 복사/저장 가능';
+        } else {
+          copyBtn.disabled = true;
+          saveBtn.disabled = true;
+          copyBtn.textContent = '시간 종료 후 복사 가능';
+          saveBtn.textContent = '시간 종료 후 저장 가능';
+          copyBtn.classList.remove('success-btn');
+          saveBtn.classList.remove('success-btn');
+          lockNote.textContent = '진행 중에는 복사할 수 없습니다.';
+        }
+      }
+
+      function updateStatus() {
+        updateCounts();
+        idleBox.classList.remove('warning', 'danger', 'unlocked');
+
+        if (isUnlocked) {
+          timeDisplay.textContent = '계속 작성 중';
+          idleDisplay.textContent = '삭제 제한 해제';
+          idleBox.classList.add('unlocked');
+          messageLine.textContent = '삭제 제한이 풀렸습니다. 흐름이 살아 있으면 계속 이어서 쓰세요.';
+          updateButtons();
+          setBodyBackground();
+          return;
+        }
+
+        timeDisplay.textContent = `남은 시간 ${formatTime(remainingSeconds)}`;
+        idleDisplay.textContent = `삭제까지 ${Math.max(0, Math.ceil(idleRemaining))}초`;
+
+        if (idleRemaining <= 2) {
+          idleBox.classList.add('danger');
+          messageLine.textContent = '지금 입력하세요!';
+        } else if (idleRemaining <= 5) {
+          idleBox.classList.add('warning');
+          messageLine.textContent = '멈추면 글이 사라집니다.';
+        } else {
+          messageLine.textContent = '계속 쓰세요.';
+        }
+
+        updateButtons();
+        setBodyBackground();
+      }
+
+      function startSession() {
+        clearInterval(timerId);
+        sessionSeconds = selectedMinutes * 60;
+        remainingSeconds = sessionSeconds;
+        idleRemaining = IDLE_LIMIT;
+        isRunning = true;
+        isUnlocked = false;
+        isFailed = false;
+        lastTick = performance.now();
+        writer.value = '';
+        writer.disabled = false;
+        showScreen(writerScreen);
+        updateStatus();
+        requestAnimationFrame(() => writer.focus());
+        timerId = setInterval(tick, 100);
+      }
+
+      function tick() {
+        if (!isRunning || isUnlocked || isFailed) return;
+        const now = performance.now();
+        const delta = Math.max(0, (now - lastTick) / 1000);
+        lastTick = now;
+        remainingSeconds -= delta;
+        idleRemaining -= delta;
+
+        if (remainingSeconds <= 0) {
+          unlockSession();
+          return;
+        }
+        if (idleRemaining <= 0) {
+          failSession();
+          return;
+        }
+        updateStatus();
+      }
+
+      function unlockSession() {
+        // 핵심: 이 함수는 showScreen, alert, modal, 중앙 패널을 절대 호출하지 않는다.
+        // 입력창도 비활성화하지 않고, 커서만 그대로 유지한다.
+        clearInterval(timerId);
+        isRunning = false;
+        isUnlocked = true;
+        remainingSeconds = 0;
+        writer.disabled = false;
+        updateStatus();
+        showToast('Clear! 삭제 제한 해제 · 복사 가능', 'normal', 1600);
+        requestAnimationFrame(() => writer.focus({ preventScroll: true }));
+      }
+
+      function failSession() {
+        clearInterval(timerId);
+        isRunning = false;
+        isUnlocked = false;
+        isFailed = true;
+        writer.value = '';
+        writer.disabled = true;
+        updateCounts();
+        setBodyBackground();
+        showToast('멈춤 시간이 10초를 넘어서 글이 삭제되었습니다.', 'danger', 1800);
+        showScreen(failScreen);
+      }
+
+      function returnHome() {
+        clearInterval(timerId);
+        isRunning = false;
+        isUnlocked = false;
+        isFailed = false;
+        writer.value = '';
+        writer.disabled = false;
+        document.body.style.background = '#070b14';
+        showScreen(startScreen);
+        updateStatus();
+      }
+
+      function resetIdle() {
+        if (!isRunning || isUnlocked || isFailed) {
+          updateCounts();
+          return;
+        }
+        idleRemaining = IDLE_LIMIT;
+        lastTick = performance.now();
+        updateStatus();
+      }
+
+
+      function countMatches(text, pattern) {
+        const matches = text.match(pattern);
+        return matches ? matches.length : 0;
+      }
+
+      function getSmartQuote(type) {
+        const pos = writer.selectionStart ?? 0;
+        const before = writer.value.slice(0, pos);
+
+        if (type === 'double') {
+          const openCount = countMatches(before, /“/g);
+          const closeCount = countMatches(before, /”/g);
+          return openCount <= closeCount ? '“' : '”';
+        }
+
+        const openCount = countMatches(before, /‘/g);
+        const closeCount = countMatches(before, /’/g);
+        return openCount <= closeCount ? '‘' : '’';
+      }
+
+      function insertAtCursor(text) {
+        const start = writer.selectionStart ?? writer.value.length;
+        const end = writer.selectionEnd ?? writer.value.length;
+        writer.setRangeText(text, start, end, 'end');
+        writer.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+
+      function convertStraightQuotesForPaste(text) {
+        let doubleOpen = true;
+        let singleOpen = true;
+        return text.replace(/["']/g, (char) => {
+          if (char === '"') {
+            const result = doubleOpen ? '“' : '”';
+            doubleOpen = !doubleOpen;
+            return result;
+          }
+          const result = singleOpen ? '‘' : '’';
+          singleOpen = !singleOpen;
+          return result;
+        });
+      }
+
+      async function copyText() {
+        if (!isUnlocked) return;
+        try {
+          await navigator.clipboard.writeText(writer.value);
+          showToast('복사했습니다.', 'normal', 1300);
+        } catch (error) {
+          writer.focus({ preventScroll: true });
+          writer.select();
+          try {
+            document.execCommand('copy');
+            showToast('복사했습니다.', 'normal', 1300);
+          } catch (fallbackError) {
+            showToast('자동 복사를 막았습니다. 직접 선택해서 복사해주세요.', 'danger', 1800);
+          }
+        } finally {
+          requestAnimationFrame(() => writer.focus({ preventScroll: true }));
+        }
+      }
+
+      function saveText() {
+        if (!isUnlocked) return;
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const filename = `dangerous-writing-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.txt`;
+        const blob = new Blob([writer.value], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('TXT 파일로 저장했습니다.', 'normal', 1300);
+        requestAnimationFrame(() => writer.focus({ preventScroll: true }));
+      }
+
+      durationBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedMinutes = Number(btn.dataset.minutes);
+          durationBtns.forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+        });
+      });
+
+      startBtn.addEventListener('click', startSession);
+      retryBtn.addEventListener('click', startSession);
+      backBtn.addEventListener('click', returnHome);
+      homeBtn.addEventListener('click', returnHome);
+      copyBtn.addEventListener('click', copyText);
+      saveBtn.addEventListener('click', saveText);
+
+      writer.addEventListener('beforeinput', (event) => {
+        if (event.inputType === 'insertText' && event.data === '"') {
+          event.preventDefault();
+          insertAtCursor(getSmartQuote('double'));
+          return;
+        }
+        if (event.inputType === 'insertText' && event.data === "'") {
+          event.preventDefault();
+          insertAtCursor(getSmartQuote('single'));
+        }
+      });
+
+      writer.addEventListener('paste', (event) => {
+        const clipboard = event.clipboardData || window.clipboardData;
+        if (!clipboard) return;
+        const pasted = clipboard.getData('text');
+        if (!pasted || !/["']/.test(pasted)) return;
+        event.preventDefault();
+        insertAtCursor(convertStraightQuotesForPaste(pasted));
+      });
+
+      writer.addEventListener('input', resetIdle);
+
+      document.addEventListener('copy', (event) => {
+        if (!isUnlocked && !writerScreen.classList.contains('hidden')) {
+          event.preventDefault();
+          showToast('시간 종료 전에는 복사할 수 없습니다.', 'danger', 1400);
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        const key = event.key.toLowerCase();
+        const isCopy = (event.ctrlKey || event.metaKey) && key === 'c';
+        if (isCopy && !isUnlocked && !writerScreen.classList.contains('hidden')) {
+          event.preventDefault();
+          showToast('시간 종료 전에는 복사할 수 없습니다.', 'danger', 1400);
+        }
+      });
+
+      document.addEventListener('contextmenu', (event) => {
+        if (!isUnlocked && !writerScreen.classList.contains('hidden')) {
+          event.preventDefault();
+          showToast('시간 종료 전에는 우클릭 복사를 막아두었습니다.', 'danger', 1400);
+        }
+      });
+
+      updateCounts();
+      updateButtons();
+    })();
+  </script>
+</body>
+</html>
